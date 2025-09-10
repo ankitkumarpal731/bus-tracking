@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BusNav — Live Fleet Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">BusNav</div>
+    <div class="status" id="serviceBadge">Checking...</div>
+  </header>
+
+  <main class="grid">
+    <section class="left panel">
+      <div class="panel-head">
+        <strong>Live Fleet</strong>
+        <span id="liveCount">0</span>
+      </div>
+      <div id="fleetList" class="list"></div>
+
+      <div class="panel-foot">
+        <button id="requestSnapshot" class="btn">Request Snapshot</button>
+        <button id="clearAlerts" class="btn ghost">Clear Alerts</button>
+      </div>
+
+      <div class="alerts" id="alerts"></div>
+    </section>
+
+    <section class="right panel">
+      <div id="map" class="map-placeholder">Map loading…</div>
+      <div class="overlay" id="overlay">
+        <div id="overlayBus">—</div>
+        <div id="etaInfo">Select a bus to see ETA</div>
+      </div>
+    </section>
+  </main>
+
+  <template id="bus-item">
+    <div class="bus">
+      <div class="left">
+        <div class="id"></div>
+        <div class="muted small"></div>
+      </div>
+      <div class="right">
+        <button class="btn small view">View</button>
+      </div>
+    </div>
+  </template>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

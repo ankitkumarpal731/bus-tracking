@@ -1,216 +1,433 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" >
 <head>
   <meta charset="utf-8" />
-  <title>BusNav — Live (Day 7 Alerts)</title>
+  <title>BusNav — Live Fleet Alerts</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;background:#071126;color:#e6eef8}
-    .app{display:grid;grid-template-columns:320px 1fr;gap:12px;padding:14px;max-width:1200px;margin:10px auto}
-    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
-    #map{height:82vh;border-radius:10px}
-    .muted{color:#98a0b3;font-size:13px}
-    .alert-list{max-height:200px;overflow:auto;margin-top:8px;padding:8px;background:rgba(255,255,255,0.02);border-radius:6px}
-    .alert{padding:6px;border-radius:6px;margin-bottom:6px;background:rgba(255,255,255,0.02);}
-    .btn{padding:6px 10px;border-radius:6px;border:none;background:#7c5cff;color:#041124;cursor:pointer}
+    /* Reset and base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+        Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+      background: #0f172a;
+      color: #e0e7ff;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+      font-size: 16px;
+    }
+
+    /* Container */
+    .app {
+      max-width: 1200px;
+      margin: 1rem auto;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 1rem;
+      padding: 1rem;
+      height: calc(100vh - 2rem);
+    }
+
+    /* Panels */
+    .panel {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border-radius: 12px;
+      border: 1px solid #334155;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+      display: flex;
+      flex-direction: column;
+      padding: 1rem 1.25rem;
+      overflow: hidden;
+    }
+
+    /* Left panel scroll */
+    #fleetList {
+      overflow-y: auto;
+      flex-grow: 1;
+      margin-top: 0.5rem;
+      padding-right: 0.25rem;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .header strong {
+      font-weight: 700;
+      font-size: 1.5rem;
+      letter-spacing: 0.05em;
+      color: #7c3aed;
+    }
+    .header .muted {
+      font-size: 0.875rem;
+      color: #94a3b8;
+      margin-top: 0.125rem;
+      font-weight: 500;
+    }
+    #liveCount {
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: #a78bfa;
+      user-select: none;
+    }
+
+    /* Bus list items */
+    .bus {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+      outline-offset: 2px;
+    }
+    .bus:focus,
+    .bus:hover {
+      background: #312e81;
+      outline: 2px solid #7c3aed;
+    }
+    .bus strong {
+      font-size: 1.1rem;
+      color: #c7d2fe;
+    }
+    .bus .muted {
+      font-size: 0.85rem;
+      color: #a5b4fc;
+      margin-top: 0.15rem;
+      font-weight: 500;
+    }
+    .bus > div:first-child {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Buttons */
+    .btn {
+      background: #7c3aed;
+      border: none;
+      border-radius: 8px;
+      color: #f3f4f6;
+      font-weight: 600;
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      user-select: none;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 6px rgb(124 58 237 / 0.5);
+    }
+    .btn:hover,
+    .btn:focus {
+      background: #a78bfa;
+      outline: none;
+      box-shadow: 0 0 8px #a78bfa;
+    }
+    .btn:active {
+      background: #6b21a8;
+      box-shadow: none;
+    }
+
+    /* Alerts section */
+    .alerts-section {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-direction: column;
+    }
+    .alerts-section > .muted {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #a5b4fc;
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.05em;
+    }
+    .alerts-controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    #alerts {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      max-height: 220px;
+      overflow-y: auto;
+      box-shadow: inset 0 0 8px rgb(124 58 237 / 0.3);
+      font-size: 0.9rem;
+      line-height: 1.3;
+    }
+    .alert {
+      background: #312e81;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      margin-bottom: 0.5rem;
+      color: #e0e7ff;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgb(124 58 237 / 0.4);
+      word-break: break-word;
+      user-select: text;
+    }
+    .alert strong {
+      color: #a78bfa;
+      text-transform: uppercase;
+      font-size: 0.85rem;
+    }
+
+    /* Map panel */
+    #map {
+      height: 82vh;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+      border: none;
+    }
+    .map-overlay {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 320px;
+      background: rgba(31, 41, 55, 0.85);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 0 12px rgb(124 58 237 / 0.7);
+      color: #c7d2fe;
+      user-select: none;
+      font-weight: 600;
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+    .map-overlay .muted {
+      font-weight: 500;
+      font-size: 0.85rem;
+      color: #a5b4fc;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    #overlayBus {
+      font-size: 1.3rem;
+      color: #a78bfa;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      user-select: text;
+    }
+    #etaInfo {
+      font-weight: 500;
+      font-size: 0.95rem;
+      color: #c7d2fe;
+      user-select: text;
+    }
+
+    /* Scrollbar styling for fleetList and alerts */
+    #fleetList::-webkit-scrollbar,
+    #alerts::-webkit-scrollbar {
+      width: 8px;
+    }
+    #fleetList::-webkit-scrollbar-thumb,
+    #alerts::-webkit-scrollbar-thumb {
+      background-color: #7c3aed;
+      border-radius: 4px;
+    }
+    #fleetList::-webkit-scrollbar-track,
+    #alerts::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      #map {
+        height: 60vh;
+      }
+      .map-overlay {
+        position: static;
+        width: 100%;
+        margin-top: 1rem;
+        box-shadow: none;
+        background: transparent;
+        color: #a78bfa;
+        padding: 0;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <div><strong>BusNav</strong><div class="muted">Live fleet — Alerts enabled</div></div>
-        <div id="liveCount" class="muted">0</div>
-      </div>
+  <div class="app" role="main" aria-label="BusNav live fleet alerts application">
+    <section class="panel" aria-label="Fleet list and alerts panel">
+      <header class="header">
+        <div>
+          <strong>BusNav</strong>
+          <div class="muted" aria-live="polite">Live fleet — Alerts enabled</div>
+        </div>
+        <div id="liveCount" class="muted" aria-live="polite" aria-atomic="true">0</div>
+      </header>
 
-      <div id="fleetList" style="max-height:44vh;overflow:auto"></div>
+      <div id="fleetList" tabindex="0" aria-label="List of buses in fleet"></div>
 
-      <div style="margin-top:12px">
+      <section class="alerts-section" aria-label="Alerts section">
         <div class="muted">Alerts</div>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn" id="enableNotif">Enable Notifications</button>
-          <button class="btn" id="clearAlerts">Clear Alerts</button>
+        <div class="alerts-controls">
+          <button class="btn" id="enableNotif" type="button" aria-pressed="false" aria-label="Enable browser notifications">Enable Notifications</button>
+          <button class="btn" id="clearAlerts" type="button" aria-label="Clear all alerts">Clear Alerts</button>
         </div>
-        <div id="alerts" class="alert-list" role="log" aria-live="polite"></div>
-      </div>
-    </div>
+        <div id="alerts" class="alert-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+      </section>
+    </section>
 
-    <div class="panel" style="position:relative;padding:6px">
-      <div id="map"></div>
-      <div style="position:absolute;right:12px;top:12px;width:300px">
-        <div style="background:rgba(255,255,255,0.02);padding:10px;border-radius:8px">
-          <div class="muted">Selected</div>
-          <div id="overlayBus" style="font-weight:700">—</div>
-          <div id="etaInfo" style="margin-top:8px">—</div>
-        </div>
-      </div>
-    </div>
+    <section class="panel" style="position:relative;" aria-label="Map and selected bus details">
+      <div id="map" aria-label="Map showing bus locations"></div>
+      <aside class="map-overlay" aria-live="polite" aria-atomic="true">
+        <div class="muted">Selected</div>
+        <div id="overlayBus" aria-live="polite" aria-atomic="true">—</div>
+        <div id="etaInfo" aria-live="polite" aria-atomic="true">—</div>
+      </aside>
+    </section>
   </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-<script>
-const SOCKET_URL = "http://localhost:5000";
-const DEFAULT_CENTER = [25.615,85.145];
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const SOCKET_URL = "http://localhost:5000";
+    const DEFAULT_CENTER = [25.615,85.145];
 
-const state = { socket:null, buses:{}, selected:null, alerts:[] };
+    const state = { socket:null, buses:{}, selected:null, alerts:[] };
 
-const map = L.map('map').setView(DEFAULT_CENTER, 13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    const map = L.map('map').setView(DEFAULT_CENTER, 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
-const BusIcon = L.divIcon({ className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:linear-gradient(90deg,#22c55e,#7c5cff)"></div>', iconSize:[18,18], iconAnchor:[9,9] });
+    const BusIcon = L.divIcon({ className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:linear-gradient(90deg,#22c55e,#7c5cff)"></div>', iconSize:[18,18], iconAnchor:[9,9] });
 
-const fleetListEl = document.getElementById('fleetList');
-const liveCountEl = document.getElementById('liveCount');
-const overlayBusEl = document.getElementById('overlayBus');
-const etaInfoEl = document.getElementById('etaInfo');
-const alertsEl = document.getElementById('alerts');
-const enableNotifBtn = document.getElementById('enableNotif');
-const clearAlertsBtn = document.getElementById('clearAlerts');
+    const fleetListEl = document.getElementById('fleetList');
+    const liveCountEl = document.getElementById('liveCount');
+    const overlayBusEl = document.getElementById('overlayBus');
+    const etaInfoEl = document.getElementById('etaInfo');
+    const alertsEl = document.getElementById('alerts');
+    const enableNotifBtn = document.getElementById('enableNotif');
+    const clearAlertsBtn = document.getElementById('clearAlerts');
 
-function addAlertToUI(alert) {
-  const el = document.createElement('div');
-  el.className = 'alert';
-  el.innerHTML = `<strong>${alert.type.replace('_',' ')}</strong> — ${alert.message || JSON.stringify(alert.payload || alert)}`;
-  alertsEl.prepend(el);
-  state.alerts.unshift(alert);
-  // show browser notification if enabled
-  if (window.Notification && Notification.permission === "granted") {
-    const title = alert.type.replace('_',' ').toUpperCase();
-    const body = alert.message || JSON.stringify(alert.payload || alert);
-    new Notification(title, { body, tag: `${alert.type}-${alert.busId || ''}-${Date.now()}` });
-  }
-  // small beep
-  const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');
-  audio.play().catch(() => {});
-}
-
-function processLocation(loc) {
-  if (!loc || !loc.busId) return;
-  const id = loc.busId;
-  const lat = loc.latitude, lon = loc.longitude;
-  if (!state.buses[id]) {
-    const marker = L.marker([lat,lon], { icon: BusIcon }).addTo(map);
-    marker.bindPopup(id);
-    state.buses[id] = { marker, lat, lon, updatedAt: new Date(), occupancy: loc.occupancy, capacity: loc.capacity };
-  } else {
-    const b = state.buses[id];
-    animateMarker(id, lat, lon);
-    b.lat = lat; b.lon = lon; b.updatedAt = new Date(); b.occupancy = loc.occupancy; b.capacity = loc.capacity;
-    b.marker.getPopup().setContent(`${id}<br/>${lat.toFixed(5)}, ${lon.toFixed(5)}`);
-  }
-  renderFleet();
-}
-
-function renderFleet() {
-  fleetListEl.innerHTML = '';
-  const ids = Object.keys(state.buses).sort();
-  liveCountEl.textContent = ids.length;
-  ids.forEach(id => {
-    const b = state.buses[id];
-    const el = document.createElement('div');
-    el.className = 'bus';
-    el.tabIndex = 0;
-    el.style.padding = '8px';
-    el.style.borderRadius = '8px';
-    el.style.marginBottom = '6px';
-    el.style.background = 'rgba(255,255,255,0.02)';
-    el.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${id}</strong><div class="muted">${b.occupancy ?? '-'} / ${b.capacity ?? '-'}</div></div><div><button class="btn" onclick="selectBus('${id}', true)">View</button></div></div>`;
-    fleetListEl.appendChild(el);
-  });
-}
-
-function selectBus(id, pan=false) {
-  state.selected = id;
-  overlayBusEl.textContent = id;
-  if (pan && state.buses[id]) map.panTo([state.buses[id].lat, state.buses[id].lon], { animate:true, duration:0.6 });
-}
-
-// smooth marker move
-function animateMarker(busId, newLat, newLon, duration = 900) {
-  const bus = state.buses[busId];
-  if (!bus || !bus.marker) return;
-  const start = bus.marker.getLatLng();
-  const end = L.latLng(newLat, newLon);
-  const startTime = performance.now();
-  function step(ts) {
-    const t = Math.min((ts - startTime) / duration, 1);
-    const lat = start.lat + (end.lat - start.lat) * t;
-    const lon = start.lng + (end.lng - start.lng) * t;
-    bus.marker.setLatLng([lat, lon]);
-    if (t < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
-}
-
-/* Socket connect & handlers */
-function connectSocket() {
-  state.socket = io(SOCKET_URL, { transports:['websocket'] });
-
-  state.socket.on('connect', () => {
-    console.log('socket connected', state.socket.id);
-    state.socket.emit('join_fleet', 'fleet_all');
-    state.socket.emit('request_snapshot');
-  });
-
-  state.socket.on('fleet', (fleet) => { if (Array.isArray(fleet)) fleet.forEach(processLocation); });
-  state.socket.on('location', (loc) => processLocation(loc));
-  state.socket.on('occupancy', (o) => {
-    if (!o || !o.busId) return;
-    if (state.buses[o.busId]) { state.buses[o.busId].occupancy = o.occupancy; state.buses[o.busId].capacity = o.capacity; renderFleet(); }
-  });
-
-  // unified alert handling
-  state.socket.on('alert', (payload) => {
-    // payload types: approaching_stop, overcrowding, breakdown, delay
-    let message = '';
-    if (payload.type === 'approaching_stop' || payload.type === 'approaching-stop') {
-      message = `Bus ${payload.busId} is ${payload.distanceMeters ?? ''}m from stop ${payload.stopName || payload.stopIndex}`;
-    } else if (payload.type === 'overcrowding') {
-      message = `Bus ${payload.busId} overcrowded: ${payload.occupancy}/${payload.capacity}`;
-    } else if (payload.type === 'breakdown') {
-      message = `Bus ${payload.busId} stopped unexpectedly for ${payload.stoppedForSec ?? '?'}s`;
-    } else if (payload.type === 'delay') {
-      message = `Bus ${payload.busId} delayed: ETA ${payload.previousEtaMin} → ${payload.newEtaMin} min`;
-    } else {
-      message = JSON.stringify(payload);
+    function addAlertToUI(alert) {
+      const el = document.createElement('div');
+      el.className = 'alert';
+      el.innerHTML = `<strong>${alert.type.replace(/_/g,' ')}</strong> — ${alert.message || JSON.stringify(alert.payload || alert)}`;
+      alertsEl.prepend(el);
+      state.alerts.unshift(alert);
+      // show browser notification if enabled
+      if (window.Notification && Notification.permission === "granted") {
+        const title = alert.type.replace(/_/g,' ').toUpperCase();
+        const body = alert.message || JSON.stringify(alert.payload || alert);
+        new Notification(title, { body, tag: `${alert.type}-${alert.busId || ''}-${Date.now()}` });
+      }
+      // small beep
+      const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');
+      audio.play().catch(() => {});
     }
-    const alertObj = { type: payload.type || 'alert', busId: payload.busId, message, payload };
-    addAlertToUI(alertObj);
-    console.log("Received alert:", payload);
-  });
 
-  state.socket.on('connect_error', (err) => { console.warn('socket connect_error', err); });
-}
-connectSocket();
+    function processLocation(loc) {
+      if (!loc || !loc.busId) return;
+      const id = loc.busId;
+      const lat = loc.latitude, lon = loc.longitude;
+      if (!state.buses[id]) {
+        const marker = L.marker([lat,lon], { icon: BusIcon }).addTo(map);
+        marker.bindPopup(id);
+        state.buses[id] = { marker, lat, lon, updatedAt: new Date(), occupancy: loc.occupancy, capacity: loc.capacity };
+      } else {
+        const b = state.buses[id];
+        animateMarker(id, lat, lon);
+        b.lat = lat; b.lon = lon; b.updatedAt = new Date(); b.occupancy = loc.occupancy; b.capacity = loc.capacity;
+        b.marker.getPopup().setContent(`${id}<br/>${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+      }
+      renderFleet();
+    }
 
-/* Alerts UI controls */
-enableNotifBtn.addEventListener('click', async () => {
-  if (!("Notification" in window)) return alert("Browser notifications not supported");
-  if (Notification.permission === "granted") return alert("Notifications already enabled");
-  const perm = await Notification.requestPermission();
-  if (perm === "granted") alert("Notifications enabled");
-});
-clearAlertsBtn.addEventListener('click', () => { alertsEl.innerHTML = ''; state.alerts = []; });
+    function renderFleet() {
+      fleetListEl.innerHTML = '';
+      const ids = Object.keys(state.buses).sort();
+      liveCountEl.textContent = ids.length;
+      ids.forEach(id => {
+        const b = state.buses[id];
+        const el = document.createElement('div');
+        el.className = 'bus';
+        el.tabIndex = 0;
+        el.style.padding = '8px';
+        el.style.borderRadius = '8px';
+        el.style.marginBottom = '6px';
+        el.style.background = 'rgba(255,255,255,0.02)';
+        el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;width:100%"><div><strong>${id}</strong><div class="muted">${b.occupancy ?? '-'} / ${b.capacity ?? '-'}</div></div><div><button class="btn" onclick="selectBus('${id}', true)" aria-label="View bus ${id} on map">View</button></div></div>`;
+        fleetListEl.appendChild(el);
+      });
+    }
 
-/* Expose helper for manual ETA fetch */
-window.fetchEtaFor = async (busId) => {
-  try {
-    const r = await fetch(`/api/eta/${busId}`);
-    const data = await r.json();
-    if (data.error) return null;
-    return data;
-  } catch (e) { return null; }
-};
+    function selectBus(id, pan=false) {
+      state.selected = id;
+      overlayBusEl.textContent = id;
+      if (pan && state.buses[id]) map.panTo([state.buses[id].lat, state.buses[id].lon], { animate:true, duration:0.6 });
+    }
 
-// On select default bus after snapshot
-setTimeout(()=> {
-  if (!state.selected) {
-    const keys = Object.keys(state.buses);
-    if (keys.length) selectBus(keys[0], true);
-  }
-}, 1500);
-</script>
-</body>
-</html>
+    // smooth marker move
+    function animateMarker(busId, newLat, newLon, duration = 900) {
+      const bus = state.buses[busId];
+      if (!bus || !bus.marker) return;
+      const start = bus.marker.getLatLng();
+      const end = L.latLng(newLat, newLon);
+      const startTime = performance.now();
+      function step(ts) {
+        const t = Math.min((ts - startTime) / duration, 1);
+        const lat = start.lat + (end.lat - start.lat) * t;
+        const lon = start.lng + (end.lng - start.lng) * t;
+        bus.marker.setLatLng([lat, lon]);
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    /* Socket connect & handlers */
+    function connectSocket() {
+      state.socket = io(SOCKET_URL, { transports:['websocket'] });
+
+      state.socket.on('connect', () => {
+        console.log('socket connected', state.socket.id);
+        state.socket.emit('join_fleet', 'fleet_all');
+        state.socket.emit('request_snapshot');
+      });
+
+      state.socket.on('fleet', (fleet) => { if (Array.isArray(fleet)) fleet.forEach(processLocation); });
+      state.socket.on('location', (loc) => processLocation(loc));
+      state.socket.on('occupancy', (o) => {
+        if (!o || !o.busId) return;
+        if (state.buses[o.busId]) { state.buses[o.busId].occupancy = o.occupancy; state.buses[o.busId].capacity = o.capacity; renderFleet(); }
+      });
+
+      // unified alert handling
+      state.socket.on('alert', (payload) => {
+        // payload types: approaching_stop, overcrowding, breakdown, delay
+        let message = '';
+        if (payload.type === 'approaching_stop' || payload.type === 'approaching-stop') {
+          message = `Bus ${payload.busId} is ${payload.distanceMeters ?? ''}m from stop ${payload.stopName || payload.stopIndex}`;
+        } else if (payload.type === 'overcrowding') {
+          message = `Bus ${payload.busId} overcrowded: ${payload.occupancy}/${payload.capacity}`;
+        } else if (payload.type === 'breakdown') {
+          message = `Bus ${payload.busId} stopped unexpectedly for ${payload.stoppedForSec ?? '?'}s`;
+        } else if (payload.type === 'delay') {
+          message = `Bus ${payload.busId} delayed: ETA ${payload.previousEtaMin} → ${payload.newEtaMin} min`;
+        } else {
+          message = JSON.stringify(payload);
+        }
+        const alertObj = { type: payload.type || 'alert', busId: payload.busId, message, payload };
+        addAlertToUI(alertObj);
+        console.log("Received alert:", payload);
+      });
+
+      state.socket.on('connect_error', (err) => { console.warn('socket connect_error', err); });
+    }

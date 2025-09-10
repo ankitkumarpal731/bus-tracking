@@ -2,41 +2,41 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Admin Dashboard — Bus Tracking</title>
+  <title>Admin Dashboard — Bus Tracking (JWT)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <style>
     body { margin:0; font-family:Arial, sans-serif; background:#0f1724; color:#e6eef8; }
     h2 { padding:12px; margin:0; }
     .panel { margin:12px; padding:12px; background:#111827; border-radius:8px; }
     table { width:100%; border-collapse:collapse; margin-top:8px; }
-    th, td { border:1px solid rgba(255,255,255,0.1); padding:8px; text-align:left; }
+    th, td { border:1px solid rgba(255,255,255,0.08); padding:8px; text-align:left; }
     th { background:#1f2937; }
-    input, button { padding:6px 10px; border-radius:4px; border:none; }
+    input, button, select { padding:6px 10px; border-radius:4px; border:none; }
     button { background:#7c5cff; color:#fff; cursor:pointer; }
     .flex { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-    pre { background:#00000044; padding:8px; border-radius:6px; max-height:300px; overflow:auto; }
+    pre { background:#00000022; padding:8px; border-radius:6px; max-height:300px; overflow:auto; }
+    .muted{color:#98a0b3}
   </style>
 </head>
 <body>
-  <h2>🚍 Admin Dashboard — Analytics & Control</h2>
+  <h2>🚍 Admin Dashboard — Auth</h2>
 
-  <!-- Login + Route Input -->
   <div class="panel">
     <div class="flex">
       <label>Route ID: <input id="routeId" value="R12"/></label>
-      <label>User: <input id="user" value="admin"/></label>
-      <label>Pass: <input id="pass" type="password" value="secret123"/></label>
-      <button onclick="loadAnalytics()">Load Analytics</button>
+      <label>Admin User: <input id="adminUser" value="admin"/></label>
+      <label>Admin Pass: <input id="adminPass" type="password" value="secret123"/></label>
+      <button id="loginBtn">Login</button>
+      <button id="logoutBtn" style="display:none">Logout</button>
+      <div id="loginStatus" style="margin-left:auto" class="muted"></div>
     </div>
   </div>
 
-  <!-- Route Summary -->
   <div id="summary" class="panel">
     <h3>Route Summary</h3>
     <pre id="summaryData">—</pre>
   </div>
 
-  <!-- Dwell Times -->
   <div id="dwell" class="panel">
     <h3>Avg Dwell Times</h3>
     <table id="dwellTable">
@@ -45,7 +45,6 @@
     </table>
   </div>
 
-  <!-- Busiest Stops -->
   <div id="busiest" class="panel">
     <h3>Busiest Stops</h3>
     <table id="busiestTable">
@@ -54,7 +53,6 @@
     </table>
   </div>
 
-  <!-- Admin Controls (Day-8) -->
   <div class="panel">
     <h3>Admin Controls</h3>
     <div class="flex">
@@ -64,7 +62,6 @@
     </div>
   </div>
 
-  <!-- Export Reports (Day-8) -->
   <div class="panel">
     <h3>Export Reports</h3>
     <div class="flex">
@@ -74,93 +71,103 @@
   </div>
 
 <script>
-/* Helper to do basic auth fetch */
-async function authFetch(url, user, pass) {
+/* -- Config: if you host frontend separately, set SOCKET_URL there -- */
+const API_ROOT = ""; // blank means same origin; if using Netlify + Railway, set full backend URL e.g. "https://your-railway-url.com"
+
+function setTokenUI(token) {
+  if (token) {
+    localStorage.setItem('token', token);
+    document.getElementById('loginStatus').textContent = 'Logged in (token saved)';
+    document.getElementById('logoutBtn').style.display = 'inline-block';
+    document.getElementById('loginBtn').style.display = 'none';
+  } else {
+    localStorage.removeItem('token');
+    document.getElementById('loginStatus').textContent = '';
+    document.getElementById('logoutBtn').style.display = 'none';
+    document.getElementById('loginBtn').style.display = 'inline-block';
+  }
+}
+function getAuthHeaders(extraHeaders = {}) {
+  const token = localStorage.getItem('token');
   const headers = new Headers();
-  headers.set('Authorization', 'Basic ' + btoa(user+":"+pass));
-  const res = await fetch(url, { headers });
-  if (!res.ok) throw new Error("HTTP " + res.status);
+  if (token) headers.set('Authorization','Bearer ' + token);
+  headers.set('Content-Type','application/json');
+  for (const k in extraHeaders) headers.set(k, extraHeaders[k]);
+  return headers;
+}
+
+/* Login flow */
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const user = document.getElementById('adminUser').value;
+  const pass = document.getElementById('adminPass').value;
+  try {
+    const res = await fetch((API_ROOT||'') + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username: user, password: pass }) });
+    const data = await res.json();
+    if (data.token) {
+      setTokenUI(data.token);
+      alert('Login successful');
+    } else {
+      alert('Login failed: ' + (data.error || JSON.stringify(data)));
+    }
+  } catch (e) {
+    alert('Login error: ' + e.message);
+  }
+});
+document.getElementById('logoutBtn').addEventListener('click', () => { setTokenUI(null); alert('Logged out'); });
+
+/* Protected fetch wrapper */
+async function authFetchJson(path, opts = {}) {
+  const headers = getAuthHeaders(opts.headers || {});
+  const res = await fetch((API_ROOT||'') + path, { ...opts, headers });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`${res.status} ${txt}`);
+  }
   return res.json();
 }
 
-/* Load analytics (Day-5) */
+/* Load analytics */
 async function loadAnalytics(){
   const routeId = document.getElementById("routeId").value.trim();
-  const user = document.getElementById("user").value.trim();
-  const pass = document.getElementById("pass").value.trim();
   if (!routeId) { alert("Enter routeId"); return; }
-
   try {
-    // Route Summary
-    const summary = await authFetch(`/api/analytics/route-summary/${routeId}`, user, pass);
+    const summary = await authFetchJson(`/api/analytics/route-summary/${routeId}`);
     document.getElementById("summaryData").textContent = JSON.stringify(summary, null, 2);
-
-    // Dwell Times
-    const dwell = await authFetch(`/api/analytics/dwell/${routeId}`, user, pass);
-    const dtBody = document.querySelector("#dwellTable tbody");
-    dtBody.innerHTML = "";
-    dwell.forEach(r=>{
-      dtBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.avgDwellSec}</td><td>${r.samples}</td></tr>`;
-    });
-
-    // Busiest Stops
-    const busiest = await authFetch(`/api/analytics/busiest-stops/${routeId}`, user, pass);
-    const btBody = document.querySelector("#busiestTable tbody");
-    btBody.innerHTML = "";
-    busiest.forEach(r=>{
-      btBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.arrivals}</td></tr>`;
-    });
-
-  } catch(e){
-    alert("Error: " + e.message);
-  }
+    const dwell = await authFetchJson(`/api/analytics/dwell/${routeId}`);
+    const dtBody = document.querySelector("#dwellTable tbody"); dtBody.innerHTML = "";
+    dwell.forEach(r => dtBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.avgDwellSec}</td><td>${r.samples}</td></tr>`);
+    const busiest = await authFetchJson(`/api/analytics/busiest-stops/${routeId}`);
+    const btBody = document.querySelector("#busiestTable tbody"); btBody.innerHTML = "";
+    busiest.forEach(r => btBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.arrivals}</td></tr>`);
+  } catch (e) { alert("Error: " + e.message); }
 }
 
-/* Admin Control (Day-8) */
+/* Admin Control */
 async function controlBus(action) {
   const busId = document.getElementById("busIdCtrl").value;
   if (!busId) return alert("Enter Bus ID");
-
-  const user = document.getElementById("user").value;
-  const pass = document.getElementById("pass").value;
-  const headers = new Headers();
-  headers.set("Authorization", "Basic " + btoa(user + ":" + pass));
-  headers.set("Content-Type", "application/json");
-
-  const res = await fetch("/api/admin/bus/control", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ busId, action })
-  });
-  const data = await res.json();
-  alert(JSON.stringify(data));
+  try {
+    const res = await authFetchJson("/api/admin/bus/control", { method:'POST', body: JSON.stringify({ busId, action }) });
+    alert(JSON.stringify(res));
+  } catch (e) { alert("Error: " + e.message); }
 }
 
-/* Download Report (Day-8) */
+/* Download Report */
 function downloadReport() {
-  const routeId = document.getElementById("routeIdReport").value;
-  const user = document.getElementById("user").value;
-  const pass = document.getElementById("pass").value;
-
-  const headers = new Headers();
-  headers.set("Authorization", "Basic " + btoa(user + ":" + pass));
-
-  fetch(`/api/admin/report/${routeId}`, { headers })
-    .then(res => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.blob();
-    })
+  const routeId = document.getElementById('routeIdReport').value;
+  const headers = getAuthHeaders();
+  fetch((API_ROOT||'') + `/api/admin/report/${routeId}`, { headers })
+    .then(res => { if (!res.ok) throw new Error("HTTP " + res.status); return res.blob(); })
     .then(blob => {
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${routeId}_report.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${routeId}_report.csv`; document.body.appendChild(a); a.click(); a.remove();
     })
-    .catch(err => alert("Error: " + err.message));
+    .catch(e => alert('Error: ' + e.message));
 }
+
+/* init */
+if (localStorage.getItem('token')) { setTokenUI(localStorage.getItem('token')); }
+document.querySelectorAll('button[onclick*="loadAnalytics"]').forEach(b => b.addEventListener('click', loadAnalytics));
 </script>
 </body>
 </html>

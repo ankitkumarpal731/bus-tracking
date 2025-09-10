@@ -342,3 +342,15 @@ io.on("connection", (socket) => {
 
 /* Start */
 server.listen(PORT, () => console.log(`🚀 Server+Socket running on ${PORT}`));
+// serve static client (public folder)
+const publicPath = path.join(__dirname, 'public');
+app.use(express.static(publicPath));
+
+// If using SPA routing or you want to serve index for unknown routes (optional)
+app.get('*', (req, res) => {
+  // Only serve index for GET requests that are not API/socket
+  if (req.method === 'GET' && !req.path.startsWith('/api') && req.path !== '/health') {
+    return res.sendFile(path.join(publicPath, 'index.html'));
+  }
+  // otherwise let other routes handle
+});

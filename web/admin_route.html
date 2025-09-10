@@ -1,200 +1,100 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Admin — Create / Update Route (with Map Preview)</title>
-
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<style>
-  body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; background:#081026; color:#e6eef8; margin:0; padding:18px; }
-  h1 { color:#7c5cff; margin:0 0 10px 0; font-size:20px }
-  .container { display:flex; gap:18px; align-items:flex-start; }
-  .panel { background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); width:460px; box-shadow:0 6px 20px rgba(2,6,23,0.6) }
-  label{display:block;margin-top:8px;color:#98a0b3;font-size:13px}
-  input[type="text"], input[type="password"], textarea { width:100%; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit; resize:vertical }
-  textarea { min-height:120px; font-family:monospace; font-size:13px }
-  .row { display:flex; gap:8px; margin-top:10px; }
-  .btn { background:#7c5cff; color:#041124; padding:8px 12px; border-radius:8px; border:none; cursor:pointer; font-weight:700 }
-  .btn.ghost { background:transparent; color:#98a0b3; border:1px solid rgba(255,255,255,0.03) }
-  #map { height:560px; width:720px; border-radius:10px; box-shadow:0 10px 30px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03) }
-  .small { font-size:13px; color:#98a0b3 }
-  .out { margin-top:10px; white-space:pre-wrap; font-family:monospace; font-size:13px; max-height:180px; overflow:auto; padding:8px; background:#071022; border-radius:8px; border:1px solid rgba(255,255,255,0.03) }
-  .hint { font-size:12px; color:#8fa0bf; margin-top:6px }
-  .tools { display:flex; gap:8px; margin-top:8px }
-  .chip { background:rgba(255,255,255,0.02); padding:6px 8px; border-radius:999px; font-weight:700; color:#98a0b3 }
-</style>
+  <meta charset="utf-8" />
+  <title>Admin — Create/Update Route (JWT)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body{margin:0;font-family:Arial;background:#0f1724;color:#e6eef8}
+    .panel{padding:12px;margin:12px;background:#111827;border-radius:8px}
+    input,textarea,button{padding:8px;border-radius:6px;border:none}
+    button{background:#7c5cff;color:#031124;cursor:pointer}
+    #map{height:420px;border-radius:8px}
+    pre{background:#00000022;padding:8px;border-radius:6px}
+  </style>
 </head>
 <body>
-  <h1>Admin — Create / Update Route</h1>
-  <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-    <div class="chip">Problem ID: 25013</div>
-    <div class="small">Create route with stops & polyline; preview on map; needs admin basic auth</div>
+  <div class="panel">
+    <h3>Create / Update Route</h3>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="routeId" placeholder="Route ID (R12)" value="R12"/>
+      <input id="routeName" placeholder="Route name" value="Route R12"/>
+      <input id="adminUser" placeholder="admin" value="admin"/>
+      <input id="adminPass" placeholder="pass" type="password" value="secret123"/>
+      <button id="loginBtn">Login</button>
+    </div>
+    <div style="margin-top:8px">
+      <textarea id="stopsJson" style="width:100%;height:120px" placeholder='Stops JSON: [{"name":"Stop A","latitude":25.61,"longitude":85.14},{"name":"Stop B","latitude":25.62,"longitude":85.15}]'></textarea>
+    </div>
+    <div style="margin-top:8px">
+      <button id="saveRouteBtn">Save Route</button>
+      <button id="previewBtn">Preview on map</button>
+      <div id="result" style="margin-top:8px"></div>
+    </div>
   </div>
 
-  <div class="container">
-    <div class="panel" role="region" aria-label="Route form">
-      <label>Admin Username</label>
-      <input id="adminUser" type="text" value="admin" />
-
-      <label>Admin Password</label>
-      <input id="adminPass" type="password" value="secret123" />
-
-      <label>Route ID</label>
-      <input id="routeId" type="text" placeholder="e.g. R12" value="R12" />
-
-      <label>Route Name</label>
-      <input id="routeName" type="text" placeholder="e.g. Route 12" value="Route 12" />
-
-      <label>Stops (JSON array)</label>
-      <textarea id="stopsJson">[
-  {"name":"Stop 1","latitude":25.61,"longitude":85.141,"order":0},
-  {"name":"Stop 2","latitude":25.615,"longitude":85.145,"order":1},
-  {"name":"Stop 3","latitude":25.62,"longitude":85.151,"order":2}
-]</textarea>
-
-      <label>Polyline (JSON array of {latitude, longitude}) — optional</label>
-      <textarea id="polylineJson">[
-  {"latitude":25.61,"longitude":85.141},
-  {"latitude":25.615,"longitude":85.145},
-  {"latitude":25.62,"longitude":85.151}
-]</textarea>
-
-      <div class="tools">
-        <button id="previewBtn" class="btn">Preview on Map</button>
-        <button id="addStopMap" class="btn ghost">Add Stop (click map)</button>
-        <button id="submitBtn" class="btn">Create / Update Route</button>
-      </div>
-
-      <div class="hint">Tip: You can edit JSON directly or click 'Add Stop' then click map to add stops. Polyline can be used to show full route.</div>
-      <div class="out" id="out">Response output will appear here</div>
-    </div>
-
-    <div id="map" role="region" aria-label="Map preview"></div>
+  <div class="panel">
+    <div id="map"></div>
   </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map = L.map('map').setView([25.615,85.145], 14);
+const API_ROOT = ""; // set to backend URL if frontend hosted separately
+
+let map = L.map('map').setView([25.615,85.145],13);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+let polylineLayer = L.polyline([], { color:'#7c5cff', weight:4 }).addTo(map);
 
-let stopsLayer = L.layerGroup().addTo(map);
-let polylineLayer = L.layerGroup().addTo(map);
-
-const adminUserEl = document.getElementById('adminUser');
-const adminPassEl = document.getElementById('adminPass');
-const routeIdEl = document.getElementById('routeId');
-const routeNameEl = document.getElementById('routeName');
-const stopsJsonEl = document.getElementById('stopsJson');
-const polylineJsonEl = document.getElementById('polylineJson');
-const outEl = document.getElementById('out');
-
-let mapAddStopMode = false;
-
-document.getElementById('addStopMap').addEventListener('click', () => {
-  mapAddStopMode = !mapAddStopMode;
-  document.getElementById('addStopMap').textContent = mapAddStopMode ? 'Map Add: ON' : 'Add Stop (click map)';
-});
-
-map.on('click', function(e) {
-  if (!mapAddStopMode) return;
-  const lat = Number(e.latlng.lat.toFixed(6));
-  const lon = Number(e.latlng.lng.toFixed(6));
-  try {
-    const stops = JSON.parse(stopsJsonEl.value || '[]');
-    const order = stops.length;
-    stops.push({ name: `Stop ${order+1}`, latitude: lat, longitude: lon, order });
-    stopsJsonEl.value = JSON.stringify(stops, null, 2);
-    renderPreview();
-    outEl.textContent = `Added stop ${stops.length} at ${lat}, ${lon}`;
-  } catch (err) {
-    outEl.textContent = 'Invalid stops JSON: ' + err.message;
-  }
-});
-
-function parseJSONSafe(txt) {
-  try {
-    const v = JSON.parse(txt);
-    return [null, v];
-  } catch (e) { return [e, null]; }
+function setToken(token) {
+  if (token) localStorage.setItem('token', token);
+  else localStorage.removeItem('token');
 }
 
-function renderPreview() {
-  stopsLayer.clearLayers();
-  polylineLayer.clearLayers();
-  // parse stops
-  const [errStops, stops] = parseJSONSafe(stopsJsonEl.value || '[]');
-  if (!errStops && Array.isArray(stops)) {
-    stops.forEach(s => {
-      if (s && typeof s.latitude === 'number' && typeof s.longitude === 'number') {
-        const m = L.circleMarker([s.latitude, s.longitude], { radius:7, color:'#7c5cff', fill:true, fillOpacity:1 }).bindPopup(`<strong>${s.name||'Stop'}</strong>`);
-        stopsLayer.addLayer(m);
-      }
-    });
-  }
-  // parse polyline
-  const [errPoly, poly] = parseJSONSafe(polylineJsonEl.value || '[]');
-  if (!errPoly && Array.isArray(poly) && poly.length) {
-    const latlngs = poly.map(p => [p.latitude, p.longitude]);
-    const pl = L.polyline(latlngs, { color:'#24d2ff', weight:4, opacity:0.9 });
-    polylineLayer.addLayer(pl);
-    // fit bounds
-    map.fitBounds(pl.getBounds().pad(0.1));
-  } else if (!errStops && Array.isArray(stops) && stops.length) {
-    const bounds = stops.map(s => [s.latitude, s.longitude]);
-    map.fitBounds(bounds, { padding: [60,60] });
-  }
+async function login() {
+  const user = document.getElementById('adminUser').value;
+  const pass = document.getElementById('adminPass').value;
+  const res = await fetch((API_ROOT||'') + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username:user, password:pass })});
+  const data = await res.json();
+  if (data.token) { setToken(data.token); alert('Login ok'); } else alert('Login failed: '+(data.error||JSON.stringify(data)));
 }
 
-document.getElementById('previewBtn').addEventListener('click', () => {
-  renderPreview();
-  outEl.textContent = 'Preview updated.';
+document.getElementById('loginBtn').addEventListener('click', login);
+
+function getAuthHeaders() {
+  const token = localStorage.getItem('token');
+  const headers = new Headers();
+  if (token) headers.set('Authorization','Bearer '+token);
+  headers.set('Content-Type','application/json');
+  return headers;
+}
+
+document.getElementById('previewBtn').addEventListener('click', ()=> {
+  try {
+    const txt = document.getElementById('stopsJson').value;
+    const stops = JSON.parse(txt);
+    const latlngs = stops.map(s=>[s.latitude,s.longitude]);
+    polylineLayer.setLatLngs(latlngs);
+    map.fitBounds(polylineLayer.getBounds().pad(0.2));
+  } catch (e){ alert('Invalid JSON: '+e.message); }
 });
 
-document.getElementById('submitBtn').addEventListener('click', async () => {
-  outEl.textContent = '';
-  const routeId = routeIdEl.value.trim();
-  if (!routeId) { outEl.textContent = 'Enter routeId'; return; }
-
-  let stops, poly;
+document.getElementById('saveRouteBtn').addEventListener('click', async ()=> {
+  const routeId = document.getElementById('routeId').value.trim();
+  const name = document.getElementById('routeName').value.trim();
+  if (!routeId) return alert('Enter routeId');
+  let stops;
+  try { stops = JSON.parse(document.getElementById('stopsJson').value); } catch(e){ return alert('Invalid stops JSON'); }
+  const body = { routeId, name, stops, polyline: stops.map(s=>({latitude:+s.latitude, longitude:+s.longitude})) };
   try {
-    stops = JSON.parse(stopsJsonEl.value || '[]');
-    if (!Array.isArray(stops)) throw new Error('stops must be array');
-    // normalise fields
-    stops = stops.map((s,i) => ({ name: s.name || `Stop ${i+1}`, latitude: Number(s.latitude), longitude: Number(s.longitude), order: typeof s.order === 'number' ? s.order : i }));
-  } catch (e) { outEl.textContent = 'Stops JSON error: ' + e.message; return; }
-
-  try {
-    poly = JSON.parse(polylineJsonEl.value || '[]');
-    if (!Array.isArray(poly)) poly = [];
-    poly = poly.map(p => ({ latitude: Number(p.latitude), longitude: Number(p.longitude) }));
-  } catch (e) { outEl.textContent = 'Polyline JSON error: ' + e.message; return; }
-
-  // prepare body
-  const body = { routeId, name: routeNameEl.value.trim() || routeId, stops, polyline: poly };
-
-  // basic auth header
-  const auth = 'Basic ' + btoa(adminUserEl.value + ':' + adminPassEl.value);
-
-  try {
-    const res = await fetch('/api/route', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': auth },
-      body: JSON.stringify(body)
-    });
+    const res = await fetch((API_ROOT||'') + '/api/route', { method:'POST', headers: getAuthHeaders(), body: JSON.stringify(body) });
     const data = await res.json();
-    outEl.textContent = JSON.stringify(data, null, 2);
-    if (data?.success) {
-      // on success, show preview
-      renderPreview();
-    }
-  } catch (err) {
-    outEl.textContent = 'Request failed: ' + err.message;
-  }
+    if (data.route) {
+      document.getElementById('result').innerText = 'Saved: ' + data.route.routeId;
+      alert('Route saved');
+    } else alert('Error: '+ JSON.stringify(data));
+  } catch(e){ alert('Save error: '+e.message); }
 });
-
-// initial preview
-renderPreview();
 </script>
 </body>
 </html>
