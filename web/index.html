@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BusNav — Live (Day 7 Alerts)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;background:#071126;color:#e6eef8}
+    .app{display:grid;grid-template-columns:320px 1fr;gap:12px;padding:14px;max-width:1200px;margin:10px auto}
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    #map{height:82vh;border-radius:10px}
+    .muted{color:#98a0b3;font-size:13px}
+    .alert-list{max-height:200px;overflow:auto;margin-top:8px;padding:8px;background:rgba(255,255,255,0.02);border-radius:6px}
+    .alert{padding:6px;border-radius:6px;margin-bottom:6px;background:rgba(255,255,255,0.02);}
+    .btn{padding:6px 10px;border-radius:6px;border:none;background:#7c5cff;color:#041124;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div><strong>BusNav</strong><div class="muted">Live fleet — Alerts enabled</div></div>
+        <div id="liveCount" class="muted">0</div>
+      </div>
+
+      <div id="fleetList" style="max-height:44vh;overflow:auto"></div>
+
+      <div style="margin-top:12px">
+        <div class="muted">Alerts</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="enableNotif">Enable Notifications</button>
+          <button class="btn" id="clearAlerts">Clear Alerts</button>
+        </div>
+        <div id="alerts" class="alert-list" role="log" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="position:relative;padding:6px">
+      <div id="map"></div>
+      <div style="position:absolute;right:12px;top:12px;width:300px">
+        <div style="background:rgba(255,255,255,0.02);padding:10px;border-radius:8px">
+          <div class="muted">Selected</div>
+          <div id="overlayBus" style="font-weight:700">—</div>
+          <div id="etaInfo" style="margin-top:8px">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+const SOCKET_URL = "http://localhost:5000";
+const DEFAULT_CENTER = [25.615,85.145];
+
+const state = { socket:null, buses:{}, selected:null, alerts:[] };
+
+const map = L.map('map').setView(DEFAULT_CENTER, 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+const BusIcon = L.divIcon({ className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:linear-gradient(90deg,#22c55e,#7c5cff)"></div>', iconSize:[18,18], iconAnchor:[9,9] });
+
+const fleetListEl = document.getElementById('fleetList');
+const liveCountEl = document.getElementById('liveCount');
+const overlayBusEl = document.getElementById('overlayBus');
+const etaInfoEl = document.getElementById('etaInfo');
+const alertsEl = document.getElementById('alerts');
+const enableNotifBtn = document.getElementById('enableNotif');
+const clearAlertsBtn = document.getElementById('clearAlerts');
+
+function addAlertToUI(alert) {
+  const el = document.createElement('div');
+  el.className = 'alert';
+  el.innerHTML = `<strong>${alert.type.replace('_',' ')}</strong> — ${alert.message || JSON.stringify(alert.payload || alert)}`;
+  alertsEl.prepend(el);
+  state.alerts.unshift(alert);
+  // show browser notification if enabled
+  if (window.Notification && Notification.permission === "granted") {
+    const title = alert.type.replace('_',' ').toUpperCase();
+    const body = alert.message || JSON.stringify(alert.payload || alert);
+    new Notification(title, { body, tag: `${alert.type}-${alert.busId || ''}-${Date.now()}` });
+  }
+  // small beep
+  const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');
+  audio.play().catch(() => {});
+}
+
+function processLocation(loc) {
+  if (!loc || !loc.busId) return;
+  const id = loc.busId;
+  const lat = loc.latitude, lon = loc.longitude;
+  if (!state.buses[id]) {
+    const marker = L.marker([lat,lon], { icon: BusIcon }).addTo(map);
+    marker.bindPopup(id);
+    state.buses[id] = { marker, lat, lon, updatedAt: new Date(), occupancy: loc.occupancy, capacity: loc.capacity };
+  } else {
+    const b = state.buses[id];
+    animateMarker(id, lat, lon);
+    b.lat = lat; b.lon = lon; b.updatedAt = new Date(); b.occupancy = loc.occupancy; b.capacity = loc.capacity;
+    b.marker.getPopup().setContent(`${id}<br/>${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+  }
+  renderFleet();
+}
+
+function renderFleet() {
+  fleetListEl.innerHTML = '';
+  const ids = Object.keys(state.buses).sort();
+  liveCountEl.textContent = ids.length;
+  ids.forEach(id => {
+    const b = state.buses[id];
+    const el = document.createElement('div');
+    el.className = 'bus';
+    el.tabIndex = 0;
+    el.style.padding = '8px';
+    el.style.borderRadius = '8px';
+    el.style.marginBottom = '6px';
+    el.style.background = 'rgba(255,255,255,0.02)';
+    el.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${id}</strong><div class="muted">${b.occupancy ?? '-'} / ${b.capacity ?? '-'}</div></div><div><button class="btn" onclick="selectBus('${id}', true)">View</button></div></div>`;
+    fleetListEl.appendChild(el);
+  });
+}
+
+function selectBus(id, pan=false) {
+  state.selected = id;
+  overlayBusEl.textContent = id;
+  if (pan && state.buses[id]) map.panTo([state.buses[id].lat, state.buses[id].lon], { animate:true, duration:0.6 });
+}
+
+// smooth marker move
+function animateMarker(busId, newLat, newLon, duration = 900) {
+  const bus = state.buses[busId];
+  if (!bus || !bus.marker) return;
+  const start = bus.marker.getLatLng();
+  const end = L.latLng(newLat, newLon);
+  const startTime = performance.now();
+  function step(ts) {
+    const t = Math.min((ts - startTime) / duration, 1);
+    const lat = start.lat + (end.lat - start.lat) * t;
+    const lon = start.lng + (end.lng - start.lng) * t;
+    bus.marker.setLatLng([lat, lon]);
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* Socket connect & handlers */
+function connectSocket() {
+  state.socket = io(SOCKET_URL, { transports:['websocket'] });
+
+  state.socket.on('connect', () => {
+    console.log('socket connected', state.socket.id);
+    state.socket.emit('join_fleet', 'fleet_all');
+    state.socket.emit('request_snapshot');
+  });
+
+  state.socket.on('fleet', (fleet) => { if (Array.isArray(fleet)) fleet.forEach(processLocation); });
+  state.socket.on('location', (loc) => processLocation(loc));
+  state.socket.on('occupancy', (o) => {
+    if (!o || !o.busId) return;
+    if (state.buses[o.busId]) { state.buses[o.busId].occupancy = o.occupancy; state.buses[o.busId].capacity = o.capacity; renderFleet(); }
+  });
+
+  // unified alert handling
+  state.socket.on('alert', (payload) => {
+    // payload types: approaching_stop, overcrowding, breakdown, delay
+    let message = '';
+    if (payload.type === 'approaching_stop' || payload.type === 'approaching-stop') {
+      message = `Bus ${payload.busId} is ${payload.distanceMeters ?? ''}m from stop ${payload.stopName || payload.stopIndex}`;
+    } else if (payload.type === 'overcrowding') {
+      message = `Bus ${payload.busId} overcrowded: ${payload.occupancy}/${payload.capacity}`;
+    } else if (payload.type === 'breakdown') {
+      message = `Bus ${payload.busId} stopped unexpectedly for ${payload.stoppedForSec ?? '?'}s`;
+    } else if (payload.type === 'delay') {
+      message = `Bus ${payload.busId} delayed: ETA ${payload.previousEtaMin} → ${payload.newEtaMin} min`;
+    } else {
+      message = JSON.stringify(payload);
+    }
+    const alertObj = { type: payload.type || 'alert', busId: payload.busId, message, payload };
+    addAlertToUI(alertObj);
+    console.log("Received alert:", payload);
+  });
+
+  state.socket.on('connect_error', (err) => { console.warn('socket connect_error', err); });
+}
+connectSocket();
+
+/* Alerts UI controls */
+enableNotifBtn.addEventListener('click', async () => {
+  if (!("Notification" in window)) return alert("Browser notifications not supported");
+  if (Notification.permission === "granted") return alert("Notifications already enabled");
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") alert("Notifications enabled");
+});
+clearAlertsBtn.addEventListener('click', () => { alertsEl.innerHTML = ''; state.alerts = []; });
+
+/* Expose helper for manual ETA fetch */
+window.fetchEtaFor = async (busId) => {
+  try {
+    const r = await fetch(`/api/eta/${busId}`);
+    const data = await r.json();
+    if (data.error) return null;
+    return data;
+  } catch (e) { return null; }
+};
+
+// On select default bus after snapshot
+setTimeout(()=> {
+  if (!state.selected) {
+    const keys = Object.keys(state.buses);
+    if (keys.length) selectBus(keys[0], true);
+  }
+}, 1500);
+</script>
+</body>
+</html>

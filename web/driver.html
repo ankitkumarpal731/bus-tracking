@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Driver App — Day 6</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0f1724; color:#e6eef8; margin:0; padding:20px; }
+    input, button { padding:8px; margin:4px; border-radius:6px; border:none; }
+    button { background:#7c5cff; color:#fff; cursor:pointer; }
+    .log { margin-top:12px; max-height:200px; overflow:auto; background:#111827; padding:8px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <h2>🚍 Driver Panel (Day-6)</h2>
+  <div>
+    <label>Bus ID: <input id="busId" value="Bus101"/></label>
+    <label>Route ID: <input id="routeId" value="R12"/></label>
+    <label>API Key: <input id="apiKey" value="driver123"/></label>
+    <button onclick="startSending()">Start</button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+<script>
+let interval=null;
+let buffer=[];
+let online=true;
+
+function log(msg){ 
+  const el=document.getElementById("log"); 
+  el.innerHTML+="<div>"+new Date().toLocaleTimeString()+" — "+msg+"</div>"; 
+  el.scrollTop=el.scrollHeight;
+}
+
+async function sendUpdate(payload){
+  try{
+    const res=await fetch("/api/location/update",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-api-key": document.getElementById("apiKey").value
+      },
+      body:JSON.stringify(payload)
+    });
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const data=await res.json();
+    log("✅ Sent: "+JSON.stringify(data.location));
+    return true;
+  }catch(e){
+    log("⚠️ Failed, buffering: "+e.message);
+    return false;
+  }
+}
+
+async function flushBuffer(){
+  if(!buffer.length) return;
+  log("⏳ Flushing "+buffer.length+" buffered updates...");
+  const copy=[...buffer]; buffer=[];
+  for(const payload of copy){
+    const ok=await sendUpdate(payload);
+    if(!ok) buffer.push(payload);
+  }
+}
+
+function startSending(){
+  if(interval) clearInterval(interval);
+  const busId=document.getElementById("busId").value;
+  const routeId=document.getElementById("routeId").value;
+
+  interval=setInterval(async ()=>{
+    const lat=25.61+(Math.random()-0.5)*0.01;
+    const lon=85.141+(Math.random()-0.5)*0.01;
+    const payload={
+      busId, routeId,
+      latitude:lat, longitude:lon,
+      speed:15+Math.random()*20,
+      occupancy:Math.floor(Math.random()*30),
+      capacity:40
+    };
+    const ok=await sendUpdate(payload);
+    if(!ok) buffer.push(payload);
+    else await flushBuffer();
+  },5000);
+
+  log("▶️ Started sending updates every 5s...");
+}
+</script>
+</body>
+</html>

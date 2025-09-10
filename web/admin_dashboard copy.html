@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Dashboard — Bus Tracking</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    body { margin:0; font-family:Arial, sans-serif; background:#0f1724; color:#e6eef8; }
+    h2 { padding:12px; margin:0; }
+    .panel { margin:12px; padding:12px; background:#111827; border-radius:8px; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { border:1px solid rgba(255,255,255,0.1); padding:8px; text-align:left; }
+    th { background:#1f2937; }
+    input, button { padding:6px 10px; border-radius:4px; border:none; }
+    button { background:#7c5cff; color:#fff; cursor:pointer; }
+    .flex { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    pre { background:#00000044; padding:8px; border-radius:6px; max-height:300px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <h2>🚍 Admin Dashboard — Analytics & Control</h2>
+
+  <!-- Login + Route Input -->
+  <div class="panel">
+    <div class="flex">
+      <label>Route ID: <input id="routeId" value="R12"/></label>
+      <label>User: <input id="user" value="admin"/></label>
+      <label>Pass: <input id="pass" type="password" value="secret123"/></label>
+      <button onclick="loadAnalytics()">Load Analytics</button>
+    </div>
+  </div>
+
+  <!-- Route Summary -->
+  <div id="summary" class="panel">
+    <h3>Route Summary</h3>
+    <pre id="summaryData">—</pre>
+  </div>
+
+  <!-- Dwell Times -->
+  <div id="dwell" class="panel">
+    <h3>Avg Dwell Times</h3>
+    <table id="dwellTable">
+      <thead><tr><th>Stop Index</th><th>Stop Name</th><th>Avg Dwell (sec)</th><th>Samples</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Busiest Stops -->
+  <div id="busiest" class="panel">
+    <h3>Busiest Stops</h3>
+    <table id="busiestTable">
+      <thead><tr><th>Stop Index</th><th>Stop Name</th><th>Arrivals</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Admin Controls (Day-8) -->
+  <div class="panel">
+    <h3>Admin Controls</h3>
+    <div class="flex">
+      <input id="busIdCtrl" placeholder="Bus ID" />
+      <button onclick="controlBus('disable')">Disable</button>
+      <button onclick="controlBus('enable')">Enable</button>
+    </div>
+  </div>
+
+  <!-- Export Reports (Day-8) -->
+  <div class="panel">
+    <h3>Export Reports</h3>
+    <div class="flex">
+      <input id="routeIdReport" placeholder="Route ID" value="R12" />
+      <button onclick="downloadReport()">Download CSV</button>
+    </div>
+  </div>
+
+<script>
+/* Helper to do basic auth fetch */
+async function authFetch(url, user, pass) {
+  const headers = new Headers();
+  headers.set('Authorization', 'Basic ' + btoa(user+":"+pass));
+  const res = await fetch(url, { headers });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+/* Load analytics (Day-5) */
+async function loadAnalytics(){
+  const routeId = document.getElementById("routeId").value.trim();
+  const user = document.getElementById("user").value.trim();
+  const pass = document.getElementById("pass").value.trim();
+  if (!routeId) { alert("Enter routeId"); return; }
+
+  try {
+    // Route Summary
+    const summary = await authFetch(`/api/analytics/route-summary/${routeId}`, user, pass);
+    document.getElementById("summaryData").textContent = JSON.stringify(summary, null, 2);
+
+    // Dwell Times
+    const dwell = await authFetch(`/api/analytics/dwell/${routeId}`, user, pass);
+    const dtBody = document.querySelector("#dwellTable tbody");
+    dtBody.innerHTML = "";
+    dwell.forEach(r=>{
+      dtBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.avgDwellSec}</td><td>${r.samples}</td></tr>`;
+    });
+
+    // Busiest Stops
+    const busiest = await authFetch(`/api/analytics/busiest-stops/${routeId}`, user, pass);
+    const btBody = document.querySelector("#busiestTable tbody");
+    btBody.innerHTML = "";
+    busiest.forEach(r=>{
+      btBody.innerHTML += `<tr><td>${r.stopIndex}</td><td>${r.stopName}</td><td>${r.arrivals}</td></tr>`;
+    });
+
+  } catch(e){
+    alert("Error: " + e.message);
+  }
+}
+
+/* Admin Control (Day-8) */
+async function controlBus(action) {
+  const busId = document.getElementById("busIdCtrl").value;
+  if (!busId) return alert("Enter Bus ID");
+
+  const user = document.getElementById("user").value;
+  const pass = document.getElementById("pass").value;
+  const headers = new Headers();
+  headers.set("Authorization", "Basic " + btoa(user + ":" + pass));
+  headers.set("Content-Type", "application/json");
+
+  const res = await fetch("/api/admin/bus/control", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ busId, action })
+  });
+  const data = await res.json();
+  alert(JSON.stringify(data));
+}
+
+/* Download Report (Day-8) */
+function downloadReport() {
+  const routeId = document.getElementById("routeIdReport").value;
+  const user = document.getElementById("user").value;
+  const pass = document.getElementById("pass").value;
+
+  const headers = new Headers();
+  headers.set("Authorization", "Basic " + btoa(user + ":" + pass));
+
+  fetch(`/api/admin/report/${routeId}`, { headers })
+    .then(res => {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.blob();
+    })
+    .then(blob => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${routeId}_report.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    })
+    .catch(err => alert("Error: " + err.message));
+}
+</script>
+</body>
+</html>
