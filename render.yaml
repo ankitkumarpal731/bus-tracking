@@ -1,25 +1,31 @@
-# Exported from Render on 2025-09-11T00:47:03Z
+# Exported from Render on 2025-09-11T00:47:03Z (fixed)
 services:
-- type: web
-  name: bus-tracking
-  runtime: node
-  repo: https://github.com/ankitkumarpal731/bus-tracking
-  plan: free
-  envVars:
-  - key: driver123
-    sync: false
-  - key: some_long_random_secret_here
-    sync: false
-  - key: secret123
-    sync: false
-  - key: admin
-    sync: false
-  - key: mongodb+srv://ankitkumarpal731_db_user:Ankit731@cluster0.evdpt8j.mongodb.net/bustracking?retryWrites=true&w=majority
-    sync: false
-  - key: PORT
-    sync: false
-  region: oregon
-  buildCommand: npm install
-  startCommand: node server.js
-  autoDeployTrigger: "off"
+  - type: web
+    name: bus-tracking
+    runtime: node
+    repo: https://github.com/ankitkumarpal731/bus-tracking
+    plan: free
+    envVars:
+      - key: DRIVER_USER
+        value: "driver123"
+        sync: false
+      - key: APP_SECRET
+        value: "some_long_random_secret_here"
+        sync: false
+      - key: SECRET_TOKEN
+        value: "secret123"
+        sync: false
+      - key: ADMIN_USER
+        value: "admin"
+        sync: false
+      - key: MONGODB_URI
+        value: "mongodb+srv://<DB_USER>:<DB_PASS>@cluster0.evdpt8j.mongodb.net/bustracking?retryWrites=true&w=majority"
+        sync: false
+      - key: PORT
+        value: "3000"
+        sync: false
+    region: oregon
+    buildCommand: npm install
+    startCommand: node server.js
+    autoDeployTrigger: "off"
 version: "1"
