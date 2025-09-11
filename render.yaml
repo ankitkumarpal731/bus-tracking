@@ -1,3 +1,4 @@
+# render.yaml - use mapping style for envVars
 services:
   - type: web
     name: bus-tracking
@@ -5,16 +6,12 @@ services:
     repo: https://github.com/ankitkumarpal731/bus-tracking
     plan: free
     envVars:
-      - key: DRIVER_USER
-        value: "driver123"
-      - key: APP_SECRET
-        value: "some_long_random_secret_here"
-      - key: SECRET_TOKEN
-        value: "secret123"
-      - key: ADMIN_USER
-        value: "admin"
-      - key: MONGODB_URI
-        sync: true   # real value set in Render dashboard, not in YAML
+      DRIVER_USER: "driver123"
+      APP_SECRET: "some_long_random_secret_here"
+      SECRET_TOKEN: "secret123"
+      ADMIN_USER: "admin"
+      MONGODB_URI:
+        sync: true
     region: oregon
     buildCommand: npm install
     startCommand: node server.js
