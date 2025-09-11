@@ -9,7 +9,6 @@ const cors = require("cors");
 const path = require("path");
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
-const bcrypt = require("bcrypt");
 const { Parser } = require("json2csv");
 
 const app = express();
@@ -17,21 +16,26 @@ app.use(express.json());
 app.use(cors());
 
 // CONFIG
-const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || "";
+const PORT = process.env.PORT || 5001;
+const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://ankitkumarpal731_db_user:Ankit731@cluster0.evdpt8j.mongodb.net/bustracking?retryWrites=true&w=majority";
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "secret123";
 const DRIVER_API_KEY = process.env.DRIVER_API_KEY || "driver123";
 const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_me";
 const JWT_EXP = process.env.JWT_EXP || "8h";
 
-// MODELS (ensure these files exist: models/Location.js, Route.js, StopEvent.js)
+if (!MONGO_URI) {
+  console.warn("⚠️  MONGO_URI not set — connect will fail unless provided in environment");
+}
+
+// MODELS (ensure these files exist: models/Location.js, models/Route.js, models/StopEvent.js)
 const Location = require("./models/Location");
 const Route = require("./models/Route");
 const StopEvent = require("./models/StopEvent");
 
 // Connect Mongo
-mongoose.connect(MONGO_URI)
+mongoose
+  .connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
   .then(() => console.log("✅ MongoDB connected"))
   .catch(err => console.error("❌ MongoDB error:", err));
 
@@ -75,8 +79,6 @@ function requireJwtRole(role) {
 
 /* ---------------------------
    Simple auth route(s)
-   - /api/auth/login => accepts {username,password}; returns JWT with role 'admin' if matches .env
-   - /api/auth/passenger => demo: accepts {userId} and returns a passenger token (no password) for testing
    ---------------------------*/
 app.post("/api/auth/login", async (req, res) => {
   try {
@@ -115,13 +117,15 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/* Polyline projection helper (same as before) */
+/* Polyline projection helper */
 function projectPointOnPolyline(lat, lon, polyline) {
   if (!Array.isArray(polyline) || polyline.length < 2) return null;
   let totalDist = 0, min = Infinity, nearest = null;
   for (let i = 0; i < polyline.length - 1; i++) {
     const a = polyline[i], b = polyline[i + 1];
+    // distance of segment (km)
     const seg = haversineKm(a.latitude, a.longitude, b.latitude, b.longitude);
+    // simple linear projection in lat/lon space (approx)
     const Ax = a.latitude, Ay = a.longitude, Bx = b.latitude, By = b.longitude, Px = lat, Py = lon;
     const ABx = Bx - Ax, ABy = By - Ay, APx = Px - Ax, APy = Py - Ay;
     const ab2 = ABx * ABx + ABy * ABy;
@@ -139,11 +143,7 @@ function projectPointOnPolyline(lat, lon, polyline) {
 }
 
 /* ---------------------------
-   Existing APIs (protected where needed)
-   - Routes creation/listing -> admin
-   - Analytics & admin controls -> admin (JWT)
-   - location update -> driver key (unchanged)
-   - eta -> public (or passenger JWT optional)
+   APIs
    ---------------------------*/
 
 // Routes CRUD (admin)
@@ -151,8 +151,17 @@ app.post("/api/route", requireJwtRole("admin"), async (req, res) => {
   try {
     const { routeId, name, stops, polyline } = req.body;
     if (!routeId || !Array.isArray(stops)) return res.status(400).json({ error: "Missing routeId or stops (array)" });
-    const normalized = stops.map((s, idx) => ({ name: s.name || `Stop ${idx + 1}`, latitude: Number(s.latitude), longitude: Number(s.longitude), order: typeof s.order === "number" ? s.order : idx }));
-    const doc = await Route.findOneAndUpdate({ routeId }, { routeId, name: name || routeId, stops: normalized, polyline: polyline || [] }, { new: true, upsert: true, runValidators: true });
+    const normalized = stops.map((s, idx) => ({
+      name: s.name || `Stop ${idx + 1}`,
+      latitude: Number(s.latitude),
+      longitude: Number(s.longitude),
+      order: typeof s.order === "number" ? s.order : idx
+    }));
+    const doc = await Route.findOneAndUpdate(
+      { routeId },
+      { routeId, name: name || routeId, stops: normalized, polyline: polyline || [] },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
     res.json({ success: true, route: doc });
   } catch (err) {
     console.error("POST /api/route error:", err);
@@ -182,11 +191,20 @@ app.post("/api/location/update", async (req, res) => {
     if (typeof occupancy === "number") update.occupancy = occupancy;
     if (typeof capacity === "number") update.capacity = capacity;
     if (routeId) update.routeId = routeId;
-    update.status = (status && ["running", "stopped", "idle"].includes(status)) ? status : ((typeof speed === "number" && speed < 1) ? "stopped" : "running");
+
+    // determine status (use only allowed statuses)
+    const derivedStatus = (status && ["running", "stopped", "idle"].includes(status)) ? status : ((typeof speed === "number" && speed < 1) ? "stopped" : "running");
+    update.status = derivedStatus;
+
     update.totalDistanceKm = Number(((prev?.totalDistanceKm || 0) + deltaKm).toFixed(4));
 
-    const location = await Location.findOneAndUpdate({ busId }, { $set: update }, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true });
+    const location = await Location.findOneAndUpdate(
+      { busId },
+      { $set: update },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
 
+    // Broadcast to sockets
     io.emit("location", location);
     io.to(busId).emit("location", location);
     io.emit("occupancy", { busId, occupancy: location.occupancy, capacity: location.capacity });
@@ -205,10 +223,13 @@ app.get("/api/eta/:busId", async (req, res) => {
     const loc = await Location.findOne({ busId }).lean().exec();
     if (!loc) return res.status(404).json({ error: "Bus not found" });
     if (!loc.routeId) return res.status(400).json({ error: "Bus has no routeId" });
+
     const routeDoc = await Route.findOne({ routeId: loc.routeId }).lean().exec();
     if (!routeDoc || !Array.isArray(routeDoc.polyline) || !routeDoc.polyline.length) return res.status(400).json({ error: "Route polyline missing" });
+
     const proj = projectPointOnPolyline(loc.latitude, loc.longitude, routeDoc.polyline);
     if (!proj || !proj.nearest) return res.status(400).json({ error: "Projection failed" });
+
     const distAlongKm = proj.nearest.distAlongKm;
     const totalDistKm = proj.totalDistKm;
     const remainingKm = Math.max(0, totalDistKm - distAlongKm);
@@ -290,11 +311,14 @@ app.post("/api/admin/bus/control", requireJwtRole("admin"), async (req, res) => 
     if (!busId || !["disable", "enable"].includes(action)) return res.status(400).json({ error: "busId + action=disable|enable required" });
     const loc = await Location.findOne({ busId });
     if (!loc) return res.status(404).json({ error: "Bus not found" });
-    loc.status = (action === "disable" ? "disabled" : "running");
+
+    // ensure we use allowed status values (Location schema: running|stopped|idle)
+    loc.status = (action === "disable") ? "stopped" : "running";
     await loc.save();
     io.emit("alert", { type: "admin_control", busId, action });
     res.json({ success: true, busId, status: loc.status });
   } catch (e) {
+    console.error("Admin control error:", e);
     res.status(500).json({ error: e.message });
   }
 });
@@ -312,6 +336,7 @@ app.get("/api/admin/report/:routeId", requireJwtRole("admin"), async (req, res) 
     res.set("Content-Type", "text/csv");
     res.status(200).send(csv);
   } catch (e) {
+    console.error("Report error:", e);
     res.status(500).json({ error: e.message });
   }
 });
@@ -342,15 +367,16 @@ io.on("connection", (socket) => {
 
 /* Start */
 server.listen(PORT, () => console.log(`🚀 Server+Socket running on ${PORT}`));
+
 // serve static client (public folder)
 const publicPath = path.join(__dirname, 'public');
 app.use(express.static(publicPath));
 
-// If using SPA routing or you want to serve index for unknown routes (optional)
+// SPA fallback: serve index for non-API GETs (optional)
 app.get('*', (req, res) => {
-  // Only serve index for GET requests that are not API/socket
   if (req.method === 'GET' && !req.path.startsWith('/api') && req.path !== '/health') {
     return res.sendFile(path.join(publicPath, 'index.html'));
   }
-  // otherwise let other routes handle
+  // else let other handlers run or 404
+  res.status(404).end();
 });

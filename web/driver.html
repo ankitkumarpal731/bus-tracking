@@ -1,216 +1,134 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
   <meta charset="utf-8"/>
-  <title>Driver App 
-  </title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Driver Panel — Bus Tracking</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
-    /* Reset and base */
-    * {
-      box-sizing: border-box;
-    }
-    body, html {
-      margin: 0; padding: 0;
-      height: 100%;
-      background: linear-gradient(135deg, #0f1724 0%, #1e293b 100%);
-      color: #e6eef8;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      overflow: hidden; /* Lock scrolling */
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      user-select: none;
-    }
-    #app {
-      background: #1e293b;
-      border-radius: 16px;
-      box-shadow: 0 8px 24px rgba(124, 92, 255, 0.4);
-      width: 420px;
-      max-width: 90vw;
-      padding: 32px 32px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-    h2 {
-      margin: 0 0 8px;
-      font-weight: 700;
-      font-size: 1.8rem;
-      text-align: center;
-      color: #7c5cff;
-      user-select: text;
-    }
-    form {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    label {
-      display: flex;
-      flex-direction: column;
-      font-weight: 600;
-      font-size: 0.9rem;
-      color: #cbd5e1;
-    }
-    input {
-      margin-top: 6px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: none;
-      background: #334155;
-      color: #e6eef8;
-      font-size: 1rem;
-      transition: background-color 0.3s ease;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
-    input:focus {
-      outline: 2px solid #7c5cff;
-      background: #475569;
-    }
-    button {
-      margin-top: 8px;
-      padding: 14px 0;
-      border-radius: 12px;
-      border: none;
-      background: linear-gradient(90deg, #7c5cff, #5a3fff);
-      color: white;
-      font-weight: 700;
-      font-size: 1.1rem;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(124, 92, 255, 0.6);
-      transition: background 0.3s ease, box-shadow 0.3s ease;
-      user-select: none;
-    }
-    button:hover {
-      background: linear-gradient(90deg, #5a3fff, #7c5cff);
-      box-shadow: 0 6px 20px rgba(124, 92, 255, 0.8);
-    }
-    button:active {
-      transform: scale(0.98);
-    }
-    .log {
-      background: #0f1724;
-      border-radius: 12px;
-      padding: 16px;
-      height: 180px;
-      overflow-y: auto;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 0.85rem;
-      line-height: 1.4;
-      box-shadow: inset 0 0 10px #7c5cff44;
-      user-select: text;
-    }
-    .log div {
-      margin-bottom: 6px;
-    }
-    /* Scrollbar styling for modern browsers */
-    .log::-webkit-scrollbar {
-      width: 8px;
-    }
-    .log::-webkit-scrollbar-track {
-      background: #1e293b;
-      border-radius: 8px;
-    }
-    .log::-webkit-scrollbar-thumb {
-      background: #7c5cff;
-      border-radius: 8px;
-    }
+    :root{--bg1:#0f1724;--card:#0f1728;--accent1:#7c5cff;--accent2:#5a3fff;--muted:#98a0b3}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,system-ui,Arial,sans-serif;background:linear-gradient(135deg,var(--bg1),#0b1220);color:#e6eef8}
+    .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+    .app{width:420px;max-width:96vw;background:linear-gradient(180deg,var(--card),#071027);border-radius:14px;padding:22px;box-shadow:0 12px 30px rgba(2,6,23,0.6);}
+    h2{margin:0 0 8px;color:var(--accent1);font-size:1.4rem;text-align:center}
+    .row{display:flex;gap:8px;align-items:center}
+    label{font-size:13px;color:var(--muted);display:block}
+    input,select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    input:focus{outline:2px solid rgba(124,92,255,0.14)}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    button{border:none;padding:12px;border-radius:12px;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+    .log{margin-top:14px;background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;height:160px;overflow:auto;font-family:monospace;font-size:13px}
+    .status{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+    .pill{padding:6px 10px;border-radius:999px;background:rgba(124,92,255,0.12);color:var(--accent1);font-weight:600}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    .footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+    @media(max-width:480px){.controls{grid-template-columns:1fr;} .app{padding:16px}}
   </style>
 </head>
 <body>
-  <div id="app" role="main" aria-label="Driver Panel">
-    <h2>🚍 Driver Panel (Day-6)</h2>
-    <form id="driverForm" onsubmit="event.preventDefault(); startSending();">
-      <label for="busId">Bus ID
-        <input id="busId" name="busId" type="text" value="Bus101" autocomplete="off" required />
-      </label>
-      <label for="routeId">Route ID
-        <input id="routeId" name="routeId" type="text" value="R12" autocomplete="off" required />
-      </label>
-      <label for="apiKey">API Key
-        <input id="apiKey" name="apiKey" type="password" value="driver123" autocomplete="off" required />
-      </label>
-      <button type="submit" id="startBtn">Start Sending</button>
-    </form>
-    <div class="log" id="log" aria-live="polite" aria-atomic="false" role="log"></div>
+  <div class="center">
+    <div class="app" role="main" aria-label="Driver Panel">
+      <h2>🚍 Driver Panel — Live Location</h2>
+
+      <div class="row" style="gap:12px">
+        <div style="flex:1">
+          <label>Bus ID<input id="busId" type="text" value="Bus101" /></label>
+        </div>
+        <div style="width:120px">
+          <label>Route ID<input id="routeId" type="text" value="R12" /></label>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:8px;gap:12px">
+        <div style="flex:1">
+          <label>API Key<input id="apiKey" type="password" value="driver123" /></label>
+        </div>
+        <div style="width:120px">
+          <label>Interval (s)<input id="intervalSec" type="number" value="5" min="1" /></label>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="startBtn">Start</button>
+        <button id="stopBtn" class="ghost">Stop</button>
+        <button id="flushBtn" class="ghost">Flush Buffer</button>
+        <button id="exportBtn" class="ghost">Export Buffer</button>
+      </div>
+
+      <div class="status">
+        <div class="muted small">Status: <span id="statusText">Idle</span></div>
+        <div class="pill" id="bufferPill">Buffer: 0</div>
+      </div>
+
+      <div class="log" id="log" aria-live="polite" role="log"></div>
+
+      <div class="footer">Sends POST to <code>/api/location/update</code> with header <code>x-api-key</code>. Ensure CORS enabled on backend.</div>
+    </div>
   </div>
 
 <script>
-  let interval = null;
-  let buffer = [];
+let timer = null;
+let buffer = [];
+const logEl = document.getElementById('log');
+function appendLog(msg){ const t = new Date().toLocaleTimeString(); const d = document.createElement('div'); d.textContent = `${t} — ${msg}`; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight; }
+function setStatus(text){ document.getElementById('statusText').textContent = text; }
+function setBufferCount(){ document.getElementById('bufferPill').textContent = 'Buffer: ' + buffer.length; }
 
-  function log(msg) {
-    const el = document.getElementById("log");
-    const time = new Date().toLocaleTimeString();
-    const div = document.createElement("div");
-    div.textContent = `${time} — ${msg}`;
-    el.appendChild(div);
-    el.scrollTop = el.scrollHeight;
-  }
+async function sendUpdate(payload){
+  try{
+    const res = await fetch('/api/location/update', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'x-api-key': document.getElementById('apiKey').value },
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok){ const txt = await res.text(); throw new Error(res.status + ' ' + txt); }
+    const data = await res.json(); appendLog('✅ Sent — ' + (data?.location? JSON.stringify(data.location): 'ok')); return true;
+  }catch(e){ appendLog('⚠️ Failed — buffering (' + e.message + ')'); return false; }
+}
 
-  async function sendUpdate(payload) {
-    try {
-      const res = await fetch("/api/location/update", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": document.getElementById("apiKey").value
-        },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      log("✅ Sent: " + JSON.stringify(data.location));
-      return true;
-    } catch (e) {
-      log("⚠️ Failed, buffering: " + e.message);
-      return false;
-    }
-  }
+async function flushBuffer(){ if(!buffer.length){ appendLog('Buffer empty'); return; } appendLog('⏳ Flushing ' + buffer.length + ' updates...'); const copy = buffer.slice(); buffer = []; setBufferCount();
+  for(const p of copy){ const ok = await sendUpdate(p); if(!ok) buffer.push(p); setBufferCount(); }
+}
 
-  async function flushBuffer() {
-    if (!buffer.length) return;
-    log(`⏳ Flushing ${buffer.length} buffered update${buffer.length > 1 ? 's' : ''}...`);
-    const copy = [...buffer];
-    buffer = [];
-    for (const payload of copy) {
-      const ok = await sendUpdate(payload);
-      if (!ok) buffer.push(payload);
-    }
-  }
+function genRandomLocation(){ // small random walk around base point
+  const baseLat = 25.615; const baseLon = 85.145;
+  const lat = baseLat + (Math.random() - 0.5) * 0.01;
+  const lon = baseLon + (Math.random() - 0.5) * 0.01;
+  return { latitude: Number(lat.toFixed(6)), longitude: Number(lon.toFixed(6)) };
+}
 
-  function startSending() {
-    if (interval) clearInterval(interval);
+async function tickSend(){
+  const busId = document.getElementById('busId').value.trim();
+  const routeId = document.getElementById('routeId').value.trim();
+  if(!busId || !routeId){ appendLog('❌ BusID/RouteID missing — stopping'); stopSending(); return; }
+  const loc = genRandomLocation();
+  const payload = { busId, routeId, latitude: loc.latitude, longitude: loc.longitude, speed: Math.round(10 + Math.random()*35), occupancy: Math.floor(Math.random()*40), capacity: 40 };
+  const ok = await sendUpdate(payload);
+  if(!ok) { buffer.push(payload); setBufferCount(); } else { await flushBuffer(); }
+}
 
-    const busId = document.getElementById("busId").value.trim();
-    const routeId = document.getElementById("routeId").value.trim();
-    const apiKey = document.getElementById("apiKey").value.trim();
+function startSending(){ if(timer) { appendLog('Already running'); return; }
+  const sec = Math.max(1, Number(document.getElementById('intervalSec').value) || 5);
+  timer = setInterval(tickSend, sec * 1000);
+  setStatus('Running (' + sec + 's)'); appendLog('▶️ Started sending every ' + sec + 's');
+}
+function stopSending(){ if(!timer){ appendLog('Not running'); return; } clearInterval(timer); timer = null; setStatus('Stopped'); appendLog('⏸️ Stopped'); }
 
-    if (!busId || !routeId || !apiKey) {
-      log("❌ Please fill in all fields before starting.");
-      return;
-    }
+// UI bindings
+document.getElementById('startBtn').addEventListener('click', startSending);
+document.getElementById('stopBtn').addEventListener('click', stopSending);
+document.getElementById('flushBtn').addEventListener('click', flushBuffer);
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  if(!buffer.length){ appendLog('Nothing to export'); return; }
+  const blob = new Blob([JSON.stringify(buffer,null,2)], { type: 'application/json' }); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'buffered_updates.json'; document.body.appendChild(a); a.click(); a.remove(); appendLog('Exported buffer (' + buffer.length + ')');
+});
 
-    log("▶️ Started sending updates every 5 seconds...");
+// on unload try flush (best-effort)
+window.addEventListener('beforeunload', (e)=>{ if(buffer.length){ navigator.sendBeacon('/api/location/batch', JSON.stringify(buffer)); } });
 
-    interval = setInterval(async () => {
-      const lat = 25.61 + (Math.random() - 0.5) * 0.01;
-      const lon = 85.141 + (Math.random() - 0.5) * 0.01;
-      const payload = {
-        busId,
-        routeId,
-        latitude: lat,
-        longitude: lon,
-        speed: 15 + Math.random() * 20,
-        occupancy: Math.floor(Math.random() * 30),
-        capacity: 40
-      };
-      const ok = await sendUpdate(payload);
-      if (!ok) buffer.push(payload);
-      else await flushBuffer();
-    }, 5000);
-  }
 </script>
 </body>
 </html>

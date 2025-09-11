@@ -4,52 +4,53 @@
   <meta charset="utf-8" />
   <title>BusNav — Live Fleet Dashboard</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="stylesheet" href="/styles.css" />
+
+  <!-- Leaflet for map (optional but nice) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- App stylesheet -->
+  <link rel="stylesheet" href="/style.css" />
+
+  <!-- Socket.io client (served from server) -->
+  <script defer src="/socket.io/socket.io.js"></script>
+
+  <!-- App logic -->
+  <script defer src="/app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">BusNav</div>
-    <div class="status" id="serviceBadge">Checking...</div>
+    <div class="controls">
+      <button id="requestSnapshot" class="btn small">Snapshot</button>
+      <button id="clearAlerts" class="btn small ghost">Clear</button>
+      <span id="serviceBadge" class="badge">Checking...</span>
+    </div>
   </header>
 
-  <main class="grid">
-    <section class="left panel">
-      <div class="panel-head">
-        <strong>Live Fleet</strong>
-        <span id="liveCount">0</span>
-      </div>
-      <div id="fleetList" class="list"></div>
-
-      <div class="panel-foot">
-        <button id="requestSnapshot" class="btn">Request Snapshot</button>
-        <button id="clearAlerts" class="btn ghost">Clear Alerts</button>
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="panel">
+        <h3>Fleet <span id="liveCount" class="muted">0</span></h3>
+        <ul id="fleetList" class="fleet"></ul>
       </div>
 
-      <div class="alerts" id="alerts"></div>
-    </section>
+      <div class="panel small">
+        <h4>Alerts</h4>
+        <div id="alerts" class="alerts">No alerts</div>
+      </div>
+    </aside>
 
-    <section class="right panel">
-      <div id="map" class="map-placeholder">Map loading…</div>
-      <div class="overlay" id="overlay">
-        <div id="overlayBus">—</div>
-        <div id="etaInfo">Select a bus to see ETA</div>
+    <section class="content">
+      <div id="map" class="map">Map loading…</div>
+      <div id="overlayBus" class="bus-overlay hidden">
+        <button id="closeOverlay" class="close">✕</button>
+        <div id="etaInfo"></div>
       </div>
     </section>
   </main>
 
-  <template id="bus-item">
-    <div class="bus">
-      <div class="left">
-        <div class="id"></div>
-        <div class="muted small"></div>
-      </div>
-      <div class="right">
-        <button class="btn small view">View</button>
-      </div>
-    </div>
-  </template>
-
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js"></script>
+  <footer class="footer">
+    <small>© <span id="year"></span> BusNav · Live demo</small>
+  </footer>
 </body>
 </html>
